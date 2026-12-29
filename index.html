@@ -24,17 +24,30 @@
 <button id="interact">Nói chuyện · E</button><div id="talk"><h3 id="talktitle">Trưởng lão Thanh Vân</h3><p id="talktext">Đạo hữu, hãy giúp môn phái trừ yêu.</p><button id="accept">Nhận nhiệm vụ</button><button id="closeTalk">Đóng</button></div><div id="notice"></div><div id="modal"><div id="modalcard"><div id="modalhead"><h2 id="modaltitle">Hồ sơ</h2><button id="modalclose">Đóng ✕</button></div><div id="modalbody"></div></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script>
 (()=>{const root=document.getElementById('game'),$=id=>document.getElementById(id);if(!window.THREE){root.textContent='Không tải được thư viện 3D. Hãy kiểm tra mạng.';return}
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8d8);scene.fog=new THREE.FogExp2(0x9bc8d8,.012);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,180);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe8f7ff,0x526448,2));const sun=new THREE.DirectionalLight(0xffe4bb,2.3);sun.position.set(-25,35,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8d8);scene.fog=new THREE.FogExp2(0x9bc8d8,.006);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f7ff,0x526448,2));const sun=new THREE.DirectionalLight(0xffe4bb,2.3);sun.position.set(-25,35,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
 const mat=(c,r=.88)=>new THREE.MeshStandardMaterial({color:c,roughness:r});const stone=mat(0x777f7d),moss=mat(0x47704c),wood=mat(0x68442e),gold=mat(0xe8bd65),water= new THREE.MeshStandardMaterial({color:0x46b7d0,transparent:true,opacity:.68,roughness:.2});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160,50,50),mat(0x648b59));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// High-resolution procedural terrain texture: layered grass, soil and tiny stones.
+const terrainCanvas=document.createElement('canvas');terrainCanvas.width=1024;terrainCanvas.height=1024;
+const terrainCtx=terrainCanvas.getContext('2d');terrainCtx.fillStyle='#637f49';terrainCtx.fillRect(0,0,1024,1024);
+let seed=73421;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+for(let i=0;i<52000;i++){const x=rand()*1024,y=rand()*1024,r=.5+rand()*3.4;terrainCtx.fillStyle=rand()>.52?'rgba(173,184,112,'+(0.05+rand()*.16)+')':'rgba(35,59,37,'+(0.04+rand()*.2)+')';terrainCtx.beginPath();terrainCtx.ellipse(x,y,r*1.8,r,rand()*3.14,0,Math.PI*2);terrainCtx.fill()}
+for(let i=0;i<900;i++){const x=rand()*1024,y=rand()*1024;terrainCtx.strokeStyle='rgba(208,198,145,.12)';terrainCtx.lineWidth=.7;terrainCtx.beginPath();terrainCtx.moveTo(x,y);terrainCtx.lineTo(x+2+rand()*7,y-1-rand()*4);terrainCtx.stroke()}
+const terrainTex=new THREE.CanvasTexture(terrainCanvas);terrainTex.colorSpace=THREE.SRGBColorSpace;terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;terrainTex.repeat.set(8,8);terrainTex.anisotropy=8;
+const groundMat=new THREE.MeshStandardMaterial({map:terrainTex,color:0xffffff,roughness:1});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160,160,160),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 // natural rolling terrain mounds
 for(let i=0;i<28;i++){let a=i*2.4,r=25+(i%5)*5,h=5+(i%4)*2;let g=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat(i%3===0?0x667b70:0x728d76));g.scale.set(7+(i%3)*2,h,8+(i%4));g.position.set(Math.cos(a)*r,h*.48-1,Math.sin(a)*r-10);g.castShadow=true;g.receiveShadow=true;scene.add(g)}
 // layered distant peaks
-for(let i=0;i<13;i++){let peak=new THREE.Mesh(new THREE.ConeGeometry(8+(i%3)*3,20+(i%4)*4,7),mat(i%2?0x718e91:0x607d85));peak.position.set((i-6)*13,9,-48-(i%3)*8);peak.rotation.y=i*.4;scene.add(peak)}
+for(let i=0;i<13;i++){const height=20+(i%4)*5,radius=9+(i%3)*3;let peak=new THREE.Mesh(new THREE.ConeGeometry(radius,height,18,5),mat(i%2?0x718e91:0x607d85));peak.position.set((i-6)*13,height*.38,-48-(i%3)*8);peak.rotation.y=i*.4;peak.castShadow=true;peak.receiveShadow=true;scene.add(peak);
+for(let j=0;j<5;j++){const ridge=new THREE.Mesh(new THREE.ConeGeometry(radius*(.25+j*.08),height*(.35+j*.09),7,2),mat(j%2?0x829797:0x526e78));ridge.position.set(peak.position.x+(j-2)*radius*.34,height*(.12+j*.055),peak.position.z+radius*.24);ridge.rotation.z=(j-2)*.08;ridge.rotation.y=i*.4+.2;scene.add(ridge)}}
 // winding stone path using curved tube
-const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,.08,22),new THREE.Vector3(-3,.08,12),new THREE.Vector3(2,.08,3),new THREE.Vector3(-2,.08,-7),new THREE.Vector3(1,.08,-19),new THREE.Vector3(0,.08,-30)]);const road=new THREE.Mesh(new THREE.TubeGeometry(curve,90,2.2,8,false),mat(0xb3a184));road.position.y=.04;scene.add(road);
+const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,.08,22),new THREE.Vector3(-3,.08,12),new THREE.Vector3(2,.08,3),new THREE.Vector3(-2,.08,-7),new THREE.Vector3(1,.08,-19),new THREE.Vector3(0,.08,-30)]);const roadBase=new THREE.Mesh(new THREE.TubeGeometry(curve,120,2.35,12,false),mat(0x887e69));roadBase.position.y=.035;roadBase.receiveShadow=true;scene.add(roadBase);
+const pavingMat=[mat(0xb8aa8b),mat(0xa99a7d),mat(0xc3b696),mat(0x988c75)];
+for(let i=0;i<150;i++){const t=(i+.5)/150,p=curve.getPoint(t),tan=curve.getTangent(t),side=new THREE.Vector3(-tan.z,0,tan.x);const width=3.9+(i%3)*.12;const slab=new THREE.Mesh(new THREE.BoxGeometry(width/2.1,.12,1.05+(i%4)*.12),pavingMat[i%pavingMat.length]);slab.position.copy(p).addScaledVector(side,((i%3)-1)*.12);slab.position.y=.13;slab.rotation.y=Math.atan2(tan.x,tan.z);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab)}
+// Fine gravel edging and scattered path stones.
+for(let i=0;i<360;i++){const t=rand();const p=curve.getPoint(t),tan=curve.getTangent(t),side=new THREE.Vector3(-tan.z,0,tan.x);const sign=i%2?1:-1;const peb=new THREE.Mesh(new THREE.DodecahedronGeometry(.09+rand()*.16,0),mat(i%3?0x827d6b:0xaaa18a));peb.position.copy(p).addScaledVector(side,sign*(2.2+rand()*1.5));peb.position.y=.09;peb.scale.y=.45;scene.add(peb)}
 // river and stepping stones
 const river=new THREE.Mesh(new THREE.PlaneGeometry(8,70),water);river.rotation.x=-Math.PI/2;river.position.set(13,.05,-12);river.rotation.z=-.12;scene.add(river);
 for(let i=0;i<15;i++){let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.7+(i%3)*.2,0),stone);rock.position.set(13+Math.sin(i*1.7)*2,.1,-40+i*4.7);rock.scale.y=.45;scene.add(rock)}
