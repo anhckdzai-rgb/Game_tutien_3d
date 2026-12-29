@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101b2b">
+<title>Tu Tiên 3D — Prototype 01</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b2b;color:#fff;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.panel{background:#101827cc;border:1px solid #b7d6ff55;border-radius:12px;backdrop-filter:blur(8px);padding:8px 11px;box-shadow:0 4px 18px #0005}
+#stats{position:absolute;left:12px;top:10px;width:min(230px,35vw);font-size:12px}
+.bar{height:7px;background:#29384d;border-radius:9px;overflow:hidden;margin-top:4px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#20bd78,#91efb8)}
+#level{font-weight:800;color:#ffe49a;font-size:13px;margin-bottom:4px}
+#zone{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-weight:800;letter-spacing:.5px;font-size:13px}
+#mastery{position:absolute;right:12px;top:10px;text-align:right;font-size:12px;min-width:140px}
+#tip{position:absolute;left:50%;top:54px;transform:translateX(-50%);font-size:11px;color:#e4edff;white-space:nowrap}
+#joystick{position:absolute;left:25px;bottom:24px;width:118px;height:118px;border-radius:50%;background:#dbeaff20;border:2px solid #dbeaff66;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:48px;height:48px;left:33px;top:33px;border-radius:50%;background:#c5e1ff99;border:2px solid #fff9;box-shadow:0 2px 10px #0007}
+#actions{position:absolute;right:18px;bottom:18px;display:flex;align-items:end;gap:9px;pointer-events:auto}
+.skill{width:58px;height:58px;border-radius:50%;border:2px solid #c8ddff99;background:linear-gradient(145deg,#314d78dd,#121c32ee);color:white;font-weight:800;font-size:11px;box-shadow:0 4px 12px #0008;touch-action:manipulation}
+.skill small{display:block;font-size:9px;color:#d5e4ff;font-weight:500}
+.skill.big{width:68px;height:68px;background:linear-gradient(145deg,#9a6129,#37251b)}
+#hotbar{position:absolute;left:50%;bottom:13px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+.slot{width:48px;height:45px;border:1px solid #bcd8ff88;border-radius:9px;background:#121e32dd;color:#fff;font-size:10px;font-weight:700}
+.slot.active{outline:2px solid #ffdc79;background:#435b7c}
+#notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:12px;background:#101827dd;border:1px solid #c6dcff66;font-weight:700;opacity:0;transition:opacity .2s}
+#rotate{display:none;position:fixed;inset:0;z-index:10;background:#0c1422;color:white;align-items:center;justify-content:center;text-align:center;padding:30px;font-weight:700}
+@media (orientation:portrait){#rotate{display:flex}#hud{opacity:.25}}
+@media (max-height:430px){#joystick{width:94px;height:94px;left:14px;bottom:12px}#stick{left:24px;top:24px;width:42px;height:42px}#actions{right:10px;bottom:9px;gap:5px}.skill{width:48px;height:48px}.skill.big{width:57px;height:57px}#hotbar{bottom:7px}.slot{width:42px;height:39px}#tip{top:47px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="rotate">↻<br><br>Hãy xoay iPhone nằm ngang để chơi<br><small style="font-weight:400">Tu Tiên 3D · Bản thử nghiệm</small></div>
+<div id="hud">
+ <div id="stats" class="panel"><div id="level">PHÀM NHÂN · CẤP 1</div><div>HP <span id="hptext">100/100</span></div><div class="bar"><div class="fill" id="hpbar"></div></div><div style="margin-top:5px">LINH KHÍ <span id="xptxt">0/100</span></div><div class="bar"><div class="fill" id="xpbar" style="width:0%;background:linear-gradient(90deg,#3a9cff,#a8d8ff)"></div></div></div>
+ <div id="zone" class="panel">THANH VÂN SƠN</div>
+ <div id="mastery" class="panel"><b id="techname">LÔI ĐÌNH KIẾM QUYẾT</b><br>Thông thạo: <span id="masteryval">1</span></div>
+ <div id="tip">Di chuyển bằng joystick · Chạm kỹ năng để thi triển</div>
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="hotbar">
+  <button class="slot active" data-kind="tech" data-index="0">⚡<br>Công pháp 1</button>
+  <button class="slot" data-kind="tech" data-index="1">❄️<br>Công pháp 2</button>
+  <button class="slot" data-kind="tech" data-index="2">🔥<br>Công pháp 3</button>
+  <button class="slot" data-kind="sword">⚔️<br>Kiếm</button>
+  <button class="slot" data-kind="treasure">🔮<br>Pháp bảo</button>
+ </div>
+ <div id="actions">
+  <button class="skill" data-skill="z">Z<small id="zname">Lôi Kiếm</small></button>
+  <button class="skill" data-skill="x">X<small id="xname">Lôi Ảnh</small></button>
+  <button class="skill" data-skill="c">C<small id="cname">Vạn Kiếm</small></button>
+  <button class="skill big" data-skill="v">V<small id="vname">Thiên Lôi</small></button>
+ </div>
+ <div id="notice"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const root=document.getElementById('game');
+if(!window.THREE){root.innerHTML='<div style="padding:30px">Không tải được thư viện 3D. Hãy kiểm tra Internet rồi tải lại trang.</div>';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ac5d4);scene.fog=new THREE.Fog(0x9ac5d4,24,75);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe5f5ff,0x516344,2.0));
+const sun=new THREE.DirectionalLight(0xffedce,2.2);sun.position.set(-12,22,9);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x638d58));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(180,60,0x668d65,0x72966b);grid.position.y=.015;scene.add(grid);
+function tree(x,z,s=1){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.22*s,1.6*s,7),mat(0x68462d));trunk.position.set(x,.8*s,z);trunk.castShadow=true;scene.add(trunk);for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.0-i*.13)*s,1),mat(i===0?0x397c51:0x4e955c));crown.position.set(x,(1.8+i*.42)*s,z);crown.castShadow=true;scene.add(crown)}}
+for(let i=0;i<42;i++){let a=i*2.399,r=12+(i%7)*2.2;tree(Math.cos(a)*r,Math.sin(a)*r,.65+(i%4)*.13)}
+for(let i=0;i<9;i++){let m=new THREE.Mesh(new THREE.ConeGeometry(7+i%3,15+i%4*2,5),mat(0x6b8e91));m.position.set((i-4)*15,7,-35-(i%3)*7);scene.add(m)}
+const path=new THREE.Mesh(new THREE.PlaneGeometry(7,65),mat(0xb8a17c));path.rotation.x=-Math.PI/2;path.position.set(0,.025,-12);scene.add(path);
+function pillar(x,z){let p=new THREE.Mesh(new THREE.BoxGeometry(.65,5,.65),mat(0x80604b));p.position.set(x,2.5,z);scene.add(p)}
+pillar(-3,-15);pillar(3,-15);let beam=new THREE.Mesh(new THREE.BoxGeometry(7,1,.8),mat(0x9b7048));beam.position.set(0,5,-15);scene.add(beam);
+const player=new THREE.Group();scene.add(player);
+const robe=mat(0x244c91),skin=mat(0xf1c7a1),hair=mat(0x1c2029),gold=mat(0xe8bd65);
+function ball(parent,x,y,z,s,m){let o=new THREE.Mesh(new THREE.SphereGeometry(s,16,12),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+let body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,4,8),robe);body.position.y=1.0;body.castShadow=true;player.add(body);
+ball(player,0,1.95,0,.48,skin);ball(player,0,2.28,-.08,.48,hair);
+let hairtail=new THREE.Mesh(new THREE.ConeGeometry(.15,.75,8),hair);hairtail.position.set(0,1.55,-.42);hairtail.rotation.x=-.4;player.add(hairtail);
+let belt=new THREE.Mesh(new THREE.TorusGeometry(.39,.06,8,20),gold);belt.position.y=.82;belt.rotation.x=Math.PI/2;player.add(belt);
+const sword=new THREE.Mesh(new THREE.BoxGeometry(.09,.95,.13),mat(0xdde9f2,.25));sword.position.set(.58,1.05,.05);sword.rotation.z=-.35;player.add(sword);
+const enemies=[];
+function enemy(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let b=new THREE.Mesh(new THREE.SphereGeometry(.68,16,12),mat(0x5b353b));b.position.y=.75;b.castShadow=true;g.add(b);ball(g,0,1.35,0,.37,mat(0x8c4b4c));let hpbar=new THREE.Mesh(new THREE.BoxGeometry(1.2,.1,.12),mat(0x2b2020));hpbar.position.y=1.9;g.add(hpbar);let fill=new THREE.Mesh(new THREE.BoxGeometry(1.15,.08,.1),mat(0x55d17a));fill.position.set(0,1.91,.07);g.add(fill);enemies.push({g,hp:100,fill,base:x});}
+enemy(4,-7);enemy(-5,-10);enemy(7,3);enemy(-8,4);
+const techniques=[
+{name:'LÔI ĐÌNH KIẾM QUYẾT',skills:['Lôi Kiếm','Lôi Ảnh','Vạn Kiếm','Thiên Lôi'],color:0x63baff},
+{name:'HÀN BĂNG QUYẾT',skills:['Băng Châm','Hàn Ảnh','Băng Lao','Tuyết Diệt'],color:0x9deaff},
+{name:'PHẦN THIÊN CHƯỞNG',skills:['Hỏa Chưởng','Viêm Bộ','Hỏa Liên','Phần Thiên'],color:0xff8a42}
+];
+let active=0,mastery=1,xp=0,hp=100,level=1;
+const $=id=>document.getElementById(id);
+function sync(){let t=techniques[active];$('techname').textContent=t.name;$('masteryval').textContent=mastery;$('zname').textContent=t.skills[0];$('xname').textContent=t.skills[1];$('cname').textContent=t.skills[2];$('vname').textContent=t.skills[3];}
+document.querySelectorAll('.slot').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.slot').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.kind==='tech'){active=+b.dataset.index;sync();say('Đã chọn '+techniques[active].name)}else say(b.dataset.kind==='sword'?'Đã chọn Kiếm':'Đã chọn Pháp bảo')}));
+let noticeTimer;function say(s){$('notice').textContent=s;$('notice').style.opacity=1;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').style.opacity=0,1300)}
+function cast(key){let t=techniques[active],idx=['z','x','c','v'].indexOf(key);say(t.skills[idx]+'!');mastery=Math.min(300,mastery+1);$('masteryval').textContent=mastery;
+let color=t.color;let geom=idx===3?new THREE.TorusGeometry(2.1,.16,8,32):new THREE.SphereGeometry(.65+idx*.35,12,10);let fx=new THREE.Mesh(geom,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.8,wireframe:idx!==3}));fx.position.copy(player.position);fx.position.y=.8;scene.add(fx);let start=performance.now();function animateFx(now){let p=(now-start)/650;if(p>=1){scene.remove(fx);fx.geometry.dispose();return}fx.scale.setScalar(1+p*2.8);fx.material.opacity=.8*(1-p);requestAnimationFrame(animateFx)}requestAnimationFrame(animateFx);
+let e=enemies.find(e=>e.hp>0&&e.g.position.distanceTo(player.position)<7);if(e){e.hp=Math.max(0,e.hp-(idx+1)*12);e.fill.scale.x=Math.max(.01,e.hp/100);e.fill.position.x=-(1.15*(1-e.hp/100))/2;if(e.hp===0){xp+=25;say('Đánh bại yêu thú · +25 linh khí');$('xptxt').textContent=xp+'/100';$('xpbar').style.width=xp+'%';if(xp>=100){xp=0;level++;$('level').textContent='PHÀM NHÂN · CẤP '+level;$('xptxt').textContent='0/100';$('xpbar').style.width='0%'}}}
+}
+document.querySelectorAll('[data-skill]').forEach(b=>b.addEventListener('click',()=>cast(b.dataset.skill)));
+let move={x:0,y:0},joy=$('joystick'),stick=$('stick'),joyId=null;
+function setJoy(e){let r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),max=35;if(l>max){dx=dx/l*max;dy=dy/l*max}stick.style.transform='translate('+dx+'px,'+dy+'px)';move.x=dx/max;move.y=dy/max}
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);setJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e)});function stopJoy(e){if(e.pointerId===joyId){joyId=null;move={x:0,y:0};stick.style.transform='translate(0,0)'}}joy.addEventListener('pointerup',stopJoy);joy.addEventListener('pointercancel',stopJoy);
+let last=performance.now();function loop(now){let dt=Math.min((now-last)/1000,.04);last=now;player.position.x+=move.x*5*dt;player.position.z+=move.y*5*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);player.position.z=THREE.MathUtils.clamp(player.position.z,-25,18);if(Math.abs(move.x)+Math.abs(move.y)>.1)player.rotation.y=Math.atan2(move.x,move.y);camera.position.lerp(new THREE.Vector3(player.position.x,10,player.position.z+13),.08);camera.lookAt(player.position.x,1,player.position.z-1);enemies.forEach((e,i)=>{if(e.hp>0)e.g.position.x=e.base+Math.sin(now*.0007+i)*.6});renderer.render(scene,camera);requestAnimationFrame(loop)}sync();requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
