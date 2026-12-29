@@ -62,10 +62,33 @@ function background(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
 }
 function drawTree(p){const q=worldToScreen(p.x,p.y);if(q.x<-80||q.x>W+80||q.y<-100||q.y>H+100)return;let s=p.scale;ctx.save();ctx.translate(q.x,q.y);ctx.fillStyle='#4b3527';ctx.fillRect(-5*s,-5*s,10*s,27*s);for(let j=0;j<3;j++){ctx.fillStyle=['#244d3b','#316847','#477d4c'][j];ctx.beginPath();ctx.ellipse(0,-18*s-j*13*s,(24-j*3)*s,(21-j*2)*s,0,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#9acb7b66';ctx.beginPath();ctx.ellipse(-7*s,-33*s,6*s,12*s,-.5,0,Math.PI*2);ctx.fill();ctx.restore()}
 function drawRock(p){const q=worldToScreen(p.x,p.y);ctx.fillStyle='#6d7d78';ctx.beginPath();ctx.ellipse(q.x,q.y,10*p.scale,7*p.scale,-.3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a9b6a5';ctx.beginPath();ctx.ellipse(q.x-3,q.y-3,4*p.scale,2*p.scale,-.3,0,Math.PI*2);ctx.fill()}
-function drawCharacter(x,y,type,frame=0,scale=1){const q=worldToScreen(x,y);ctx.save();ctx.translate(q.x,q.y);ctx.scale(scale,scale);ctx.fillStyle='#172a2555';ctx.beginPath();ctx.ellipse(0,10,19,8,0,0,Math.PI*2);ctx.fill();
- if(type==='player'||type==='npc'){let robe=type==='player'?['#d9e8ef','#244c91','#8b3152','#2d755e','#6b4c91'][player.robe%5]:'#bba77a';ctx.fillStyle=robe;ctx.beginPath();ctx.moveTo(-13,-12);ctx.quadraticCurveTo(-20,3,-16,13);ctx.lineTo(16,13);ctx.quadraticCurveTo(20,0,13,-12);ctx.closePath();ctx.fill();ctx.fillStyle='#f1d4b7';ctx.beginPath();ctx.arc(0,-18,9,0,Math.PI*2);ctx.fill();ctx.fillStyle=type==='player'?'#e9edf4':'#dfd4b2';ctx.beginPath();ctx.arc(0,-22,10,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-9,-22,18,5);ctx.fillStyle='#202a36';ctx.fillRect(-5,-17,2,2);ctx.fillRect(3,-17,2,2);ctx.strokeStyle=robe;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(-19,3+Math.sin(frame)*2);ctx.moveTo(12,-6);ctx.lineTo(19,3-Math.sin(frame)*2);ctx.stroke();if(type==='npc'){ctx.fillStyle='#f5d58a';ctx.fillRect(-13,-31,26,3)}}
- else{let c=type==='boss'?'#263d59':['#8c7052','#577e91','#7d6650'][frame%3];ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,-4,type==='boss'?31:19,type==='boss'?22:14,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(0,-18,type==='boss'?20:13,0,Math.PI*2);ctx.fill();ctx.fillStyle=type==='boss'?'#49e5ff':'#ffdd9a';ctx.beginPath();ctx.arc(-6,-20,3,0,Math.PI*2);ctx.arc(6,-20,3,0,Math.PI*2);ctx.fill();ctx.fillStyle=c;for(let k=-1;k<=1;k+=2){ctx.beginPath();ctx.moveTo(k*8,-28);ctx.lineTo(k*15,-42);ctx.lineTo(k*3,-33);ctx.fill()}if(type==='boss'){ctx.strokeStyle='#63dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-4,37,Math.PI,Math.PI*2);ctx.stroke()}}
- ctx.restore();return q}
+
+// Tách sprite trực tiếp từ các sheet Mode gốc đã nạp; nền trắng được chuyển trong suốt.
+const sheetCache={};
+function getSpriteSheet(key){
+ const im=images[key]; if(!im?.complete||!im.naturalWidth)return null;
+ if(sheetCache[key])return sheetCache[key];
+ const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+ const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+ for(let i=0;i<p.length;i+=4){const r=p[i],gg=p[i+1],b=p[i+2];if(r>238&&gg>238&&b>238)p[i+3]=0;else if(r>222&&gg>222&&b>222)p[i+3]=Math.min(p[i+3],Math.max(0,Math.round((238-Math.max(r,gg,b))*16)));}
+ g.putImageData(d,0,0);sheetCache[key]=c;return c;
+}
+const npcFrames=[[0,0,150,325],[150,0,295,325],[440,0,585,325],[585,0,729,325],[0,325,150,650],[150,325,300,650]];
+const mobFrames=[[0,0,245,260],[480,0,729,260],[0,250,245,510],[480,250,729,510],[0,500,245,760],[245,500,490,760]];
+function drawSheetSprite(sheetKey,rect,x,y,w,h,alpha=1){
+ const sh=getSpriteSheet(sheetKey);if(!sh)return false;
+ const q=worldToScreen(x,y);ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;
+ ctx.fillStyle='#172a2555';ctx.beginPath();ctx.ellipse(q.x,q.y+3,w*.31,7,0,0,Math.PI*2);ctx.fill();
+ ctx.drawImage(sh,rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1],q.x-w/2,q.y-h,w,h);ctx.restore();return q;
+}
+function drawCharacter(x,y,type,frame=0,scale=1){
+ let q;
+ if(type==='player'){q=drawSheetSprite('npc',npcFrames[0],x,y,57*scale,91*scale);if(q)return q}
+ if(type==='npc'){q=drawSheetSprite('npc',npcFrames[(frame%5)+1],x,y,52*scale,88*scale);if(q)return q}
+ if(type==='monster'){q=drawSheetSprite('monsters',mobFrames[frame%mobFrames.length],x,y,64*scale,78*scale);if(q)return q}
+ q=worldToScreen(x,y);ctx.save();ctx.translate(q.x,q.y);ctx.scale(scale,scale);ctx.fillStyle='#172a2555';ctx.beginPath();ctx.ellipse(0,10,19,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=type==='npc'?'#bba77a':'#577e91';ctx.beginPath();ctx.arc(0,-18,12,0,Math.PI*2);ctx.fill();ctx.fillRect(-12,-8,24,22);ctx.restore();return q;
+}
 function drawModeCreature(e){const q=worldToScreen(e.x,e.y),im=e.boss?images.boss:images.monsters;ctx.save();ctx.globalAlpha=.92;if(e.boss&&im?.complete){ctx.drawImage(im,q.x-45,q.y-50,90,75)}else drawCharacter(e.x,e.y,'monster',e.kind,.92);ctx.restore();if(!e.dead){ctx.fillStyle='#331d24';ctx.fillRect(q.x-19,q.y-39,38,4);ctx.fillStyle='#e85c65';ctx.fillRect(q.x-19,q.y-39,38*e.hp/e.max,4)}}
 function drawEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.age+=dt;const p=e.age/e.life;if(p>=1){effects.splice(i,1);continue}const q=worldToScreen(e.x,e.y),alpha=1-p;ctx.save();ctx.globalAlpha=alpha;ctx.translate(q.x,q.y);ctx.globalCompositeOperation='screen';const color=e.color||'#8ceaff';if(e.kind==='magic'){let radius=e.radius*(.55+p*.8);ctx.strokeStyle=color;ctx.lineWidth=2+3*alpha;ctx.beginPath();ctx.ellipse(0,0,radius,radius*.55,0,0,Math.PI*2);ctx.stroke();ctx.rotate(p*2);ctx.beginPath();ctx.ellipse(0,0,radius*.72,radius*.38,0,0,Math.PI*2);ctx.stroke();if(e.texture)drawCrop(e.texture,0,-15,70+radius*8,85+radius*7,alpha);for(let k=0;k<16;k++){let a=k*Math.PI/8+p*4,r=radius*(.45+((k%3)*.12));ctx.fillStyle=color;ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r*.55,2+alpha*2,0,Math.PI*2);ctx.fill()}}else if(e.kind==='hit'){ctx.strokeStyle=color;ctx.lineWidth=4*alpha;ctx.beginPath();ctx.arc(0,0,12+p*38,0,Math.PI*2);ctx.stroke()}else if(e.kind==='dash'){ctx.strokeStyle='#9efff1';ctx.lineWidth=5*alpha;ctx.beginPath();ctx.ellipse(0,0,28+p*24,12+p*12,0,0,Math.PI*2);ctx.stroke()}ctx.restore()}}
 function nearestNPC(){return npcs.find(n=>Math.hypot(n.x-player.x,n.y-player.y)<52)}
@@ -89,7 +112,7 @@ $('interact').onclick=()=>{const n=nearestNPC();if(n)showTalk(n);else say('Hãy 
 function draw(){ctx.clearRect(0,0,W,H);background();for(const p of props){let q=worldToScreen(p.x,p.y);if(q.x>-80&&q.x<W+80&&q.y>-100&&q.y<H+100){if(p.type==='tree')drawTree(p);else if(p.type==='rock')drawRock(p);else{ctx.fillStyle='#f3d78c';ctx.beginPath();ctx.arc(q.x,q.y,2.2,0,Math.PI*2);ctx.fill()}}}
  // sect gate in upper-left map landmark
  let gate=worldToScreen(-250,-200);ctx.save();ctx.translate(gate.x,gate.y);ctx.fillStyle='#684a34';ctx.fillRect(-52,-45,104,50);ctx.fillStyle='#9a6742';ctx.beginPath();ctx.moveTo(-65,-44);ctx.lineTo(0,-90);ctx.lineTo(65,-44);ctx.fill();ctx.fillStyle='#e8c77c';ctx.fillRect(-29,-32,58,4);ctx.fillStyle='#fff0b2';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('THANH VÂN TÔNG',0,-96);ctx.restore();
- for(const n of npcs){drawCharacter(n.x,n.y,'npc',0,1.05);const q=worldToScreen(n.x,n.y);ctx.fillStyle='#fff0bf';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(n.name,q.x,q.y-45)}
+ for(let ni=0;ni<npcs.length;ni++){const n=npcs[ni];drawCharacter(n.x,n.y,'npc',ni,1.05);const q=worldToScreen(n.x,n.y);ctx.fillStyle='#fff0bf';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(n.name,q.x,q.y-45)}
  for(const e of enemies)if(!e.dead)drawModeCreature(e);
  const p=drawCharacter(player.x,player.y,'player',player.walk,1.12);if(Math.abs(joyX)+Math.abs(joyY)>.1){ctx.fillStyle='#e9f8ff';ctx.beginPath();ctx.arc(p.x,p.y-42,3,0,Math.PI*2);ctx.fill()}
  drawEffects(0);ctx.fillStyle='#fff';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText('Kéo joystick để di chuyển · chạm kỹ năng để thi triển',W/2,H-7);
